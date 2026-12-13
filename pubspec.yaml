@@ -1,0 +1,25 @@
+name: bynbuild_bssa
+description: "Bashar social media video downloader with share-sheet support and RTL Arabic UI."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  receive_sharing_intent: ^1.8.1
+  path_provider: ^2.1.5
+  permission_handler: ^11.3.1
+  url_launcher: ^6.3.1
+  open_filex: ^4.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

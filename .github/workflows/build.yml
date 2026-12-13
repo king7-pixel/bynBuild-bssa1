@@ -1,0 +1,87 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build_apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform files
+        run: flutter create --platforms=android --org com.bashar.downloader --project-name bynbuild_bssa .
+
+      - name: Remove test directory
+        run: rm -rf test
+
+      - name: Configure Android manifest and permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest_path.read_text(encoding="utf-8")
+
+          perms = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+              '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
+              '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
+          ]
+          for p in perms:
+              if p not in content and "<application " in content:
+                  content = content.replace("<application ", p + "\n    <application ", 1)
+
+          content = re.sub(r'android:label="[^"]*"', 'android:label="BASHAR Downloader"', content, count=1)
+
+          intent_filter = (
+              '            <intent-filter>\n'
+              '                <action android:name="android.intent.action.SEND" />\n'
+              '                <category android:name="android.intent.category.DEFAULT" />\n'
+              '                <data android:mimeType="text/*" />\n'
+              '            </intent-filter>'
+          )
+
+          main_activity_end = "</activity>"
+          if "android.intent.action.SEND" not in content and main_activity_end in content:
+              content = content.replace(main_activity_end, intent_filter + "\n        " + main_activity_end, 1)
+
+          manifest_path.write_text(content, encoding="utf-8")
+
+          gradle_path = Path("android/app/build.gradle")
+          if gradle_path.exists():
+              g = gradle_path.read_text(encoding="utf-8")
+              if "minSdkVersion" in g:
+                  g = re.sub(r"minSdkVersion\s+\d+", "minSdkVersion 21", g)
+              gradle_path.write_text(g, encoding="utf-8")
+          PY
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BASHAR-Downloader-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
